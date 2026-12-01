@@ -62,7 +62,7 @@ class ScanResult:
 
 
 def default_dupes_dir(root: Path) -> Path:
-    """Default quarantine tree: <root>/dupes (e.g. /srv/music/dupes)."""
+    """Default quarantine tree: <root>/dupes."""
     return (root / "dupes").resolve()
 
 

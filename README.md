@@ -19,15 +19,15 @@ pip install -e .
 ## Scan
 
 ```bash
-mp3-dupes scan /srv/music
-mp3-dupes scan /srv/music -j 4
-mp3-dupes scan /srv/music /mnt/music-copy -j 8 --prefer /mnt/music-copy
-mp3-dupes scan /srv/music --runs-dir ~/music-runs
-mp3-dupes scan /srv/music --no-save
+mp3-dupes scan ~/Music
+mp3-dupes scan ~/Music -j 4
+mp3-dupes scan ~/Music /mnt/music-copy -j 8 --prefer /mnt/music-copy
+mp3-dupes scan ~/Music --runs-dir ~/music-runs
+mp3-dupes scan ~/Music --no-save
 ```
 
-By default the scanner **skips `<root>/dupes`** (e.g. `/srv/music/dupes`) so
-quarantined copies are not re-matched. Override with `--dupes-dir`.
+By default the scanner **skips `<root>/dupes`** so quarantined copies are not
+re-matched. Override with `--dupes-dir`.
 
 `--prefer` marks a tree that wins keeper selection on later `rank` / `move`
 (stored in the run JSON). Preferred-tree files are never moved.
@@ -76,24 +76,26 @@ Writes:
 - `*.ranked.txt` / `*.ranked.csv` — keep vs dup with scores and reason codes
 - `*.move-candidates.txt` — absolute paths of non-keepers
 
-Path signals favor clean `Library/Artist/Album/…` layouts and penalize
-`Library2`/`Library3`/`Library/Library`, `(N)` copy suffixes, and
-`Unknown Artist` dumps. Tags break ties (title/artist/album/track/cover).
+Path signals favor an `Artist/Album/track` layout and a track-number prefix.
+They penalize `(N)` copy suffixes on the file or a parent directory,
+`Unknown Artist` / `Unknown Album`, and weak names. Tags break ties
+(title/artist/album/track/cover). Use `--prefer` when one whole tree should win.
 
 ## Move duplicates
 
-Relocate ranked duplicates under `/srv/music/dupes`, preserving the path
+Relocate ranked duplicates under `<first scan root>/dupes`, preserving the path
 relative to the scan root. **Dry-run unless `--apply`.** Never deletes or
-overwrites keepers.
+overwrites keepers. With several scan roots, pass `--dest` if the first root
+is not where duplicates should go.
 
 ```bash
-mp3-dupes move                  # plan only → *.moved.csv
-mp3-dupes move --apply          # actually move
-mp3-dupes move --dest /srv/music/dupes --apply
+mp3-dupes move                     # plan only → *.moved.csv
+mp3-dupes move --apply             # move under <first scan root>/dupes
+mp3-dupes move --dest ~/Music/dupes --apply
 ```
 
-Example: `/srv/music/Library/Library3/Foo/a.mp3` →
-`/srv/music/dupes/Library/Library3/Foo/a.mp3`
+Example: `~/Music/Incoming/Artist/Album/a.mp3` →
+`~/Music/dupes/Incoming/Artist/Album/a.mp3`
 
 ## Notes
 

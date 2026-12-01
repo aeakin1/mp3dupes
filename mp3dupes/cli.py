@@ -10,7 +10,7 @@ from pathlib import Path
 import click
 
 from mp3dupes.compare import compare_runs, format_compare_report
-from mp3dupes.move import DEFAULT_DUPES_DEST, move_from_run
+from mp3dupes.move import default_move_dest, move_from_run
 from mp3dupes.rank import format_ranked_text, rank_run
 from mp3dupes.report import export_dupes, export_moved, export_ranked, format_dupes_text
 from mp3dupes.scan import default_dupes_dir, format_duplicate_report, scan_trees
@@ -383,9 +383,8 @@ def rank_cmd(
     "--dest",
     "dest_root",
     type=click.Path(file_okay=False, path_type=Path),
-    default=DEFAULT_DUPES_DEST,
-    show_default=True,
-    help="Quarantine root for duplicate files.",
+    default=None,
+    help="Quarantine root for duplicate files (default: <first scan root>/dupes).",
 )
 @click.option(
     "--apply",
@@ -411,7 +410,7 @@ def rank_cmd(
 def move_cmd(
     run_file: Path | None,
     runs_dir: Path | None,
-    dest_root: Path,
+    dest_root: Path | None,
     do_apply: bool,
     out_dir: Path | None,
     prefer: tuple[Path, ...],
@@ -426,6 +425,19 @@ def move_cmd(
         sys.exit(1)
 
     prefer_list = [str(p.resolve()) for p in prefer] if prefer else None
+    if dest_root is None:
+        try:
+            dest_root = default_move_dest(run)
+        except ValueError as exc:
+            click.echo(f"error: {exc}", err=True)
+            sys.exit(1)
+        roots = list(run.get("roots") or [])
+        if len(roots) > 1:
+            click.echo(
+                f"Several scan roots; quarantining under the first ({roots[0]}). "
+                "Pass --dest to choose another.",
+                err=True,
+            )
     mode = "APPLY" if do_apply else "DRY-RUN"
     click.echo(f"mp3-dupes move [{mode}] → {dest_root}", err=True)
     try:

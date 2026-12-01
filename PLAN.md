@@ -75,17 +75,17 @@ Manifest schema (concrete):
 {
   "version": 1,
   "created_at": "2026-08-16T21:15:00Z",
-  "root": "/srv/music",
+  "root": "/path/to/music",
   "file_count": 1234,
   "files": {
-    "/srv/music/a.mp3": {
+    "/path/to/music/a.mp3": {
       "sha256": "abc...",
       "size": 4242420,
       "mtime_ns": 1710000000000000000
     }
   },
   "duplicate_groups": [
-    { "sha256": "abc...", "paths": ["/srv/music/a.mp3", "/srv/music/copy.mp3"] }
+    { "sha256": "abc...", "paths": ["/path/to/music/a.mp3", "/path/to/music/copy.mp3"] }
   ]
 }
 ```
@@ -95,7 +95,7 @@ Paths stored as absolute resolved paths so later compares are stable.
 ## Compare mode
 
 ```bash
-mp3-dupes scan /srv/music                    # prints dups + saves run
+mp3-dupes scan /path/to/music               # prints dups + saves run
 mp3-dupes compare RUN_A.json RUN_B.json      # or --latest vs previous
 mp3-dupes compare --runs-dir .mp3dupes/runs  # auto: newest vs previous
 ```

@@ -21,9 +21,29 @@ TRACK_PREFIX_RE = re.compile(
 )
 GARBAGE_NAME_RE = re.compile(r"^-\s*\(\d+\)\.(mp3|m4a)$", re.IGNORECASE)
 HEX_STUB_RE = re.compile(r"(^|[_\s-])[0-9a-f]{8}\.(mp3|m4a)$", re.IGNORECASE)
-NESTED_LIBRARY_RE = re.compile(
-    r"(?:/Library2/|/Library3/|/Library/Library(?:\d)?/)",
-    re.IGNORECASE,
+COPY_DIR_RE = re.compile(r"(?i)(?: \(\d+\)| copy(?: \d+)?| - copy)$")
+# Folder names that are collection roots, not Artist or Album.
+_GENERIC_DIR_NAMES = frozenset(
+    {
+        "audio",
+        "desktop",
+        "documents",
+        "downloads",
+        "home",
+        "itunes",
+        "itunes media",
+        "library",
+        "m4a",
+        "media",
+        "mnt",
+        "mp3",
+        "mp3s",
+        "music",
+        "songs",
+        "srv",
+        "users",
+        "volumes",
+    }
 )
 
 
@@ -57,24 +77,31 @@ class RankedGroup:
         return [f for f in self.files if f.role == "dup"]
 
 
-def _path_parts_under_library(path: str) -> tuple[bool, int]:
-    """Return (is_primary_library_layout, directory_depth_under_Library).
+def _is_generic_dir(name: str) -> bool:
+    low = name.lower()
+    return low in _GENERIC_DIR_NAMES or low.startswith("unknown")
 
-    directory_depth excludes the filename (Artist/Album/track.mp3 → 2).
-    """
-    parts = Path(path).parts
-    for i, part in enumerate(parts):
-        if part.lower() == "library":
-            rest = parts[i + 1 :]
-            if not rest:
-                return False, 0
-            # Nested Library/Library or Library/LibraryN
-            if rest[0].lower().startswith("library"):
-                return False, max(0, len(rest) - 1)
-            return True, max(0, len(rest) - 1)
-        if part.lower() in {"library2", "library3"}:
-            return False, max(0, len(parts) - i - 2)
-    return False, 0
+
+def _dir_parts(path: str) -> list[str]:
+    return [
+        part
+        for part in Path(path).parts[:-1]
+        if part not in ("/", "\\") and not (len(part) == 2 and part[1] == ":")
+    ]
+
+
+def _layout_kind(path: str) -> str:
+    """``album`` when the two nearest real directories look like Artist/Album."""
+    dirs = _dir_parts(path)
+    if not dirs or _is_generic_dir(dirs[-1]) or COPY_DIR_RE.search(dirs[-1]):
+        return "none"
+    if (
+        len(dirs) >= 2
+        and not _is_generic_dir(dirs[-2])
+        and not COPY_DIR_RE.search(dirs[-2])
+    ):
+        return "album"
+    return "artist"
 
 
 def score_path(path: str) -> tuple[int, list[str]]:
@@ -82,21 +109,10 @@ def score_path(path: str) -> tuple[int, list[str]]:
     score = 0
     reasons: list[str] = []
     name = Path(path).name
-    posix = path.replace("\\", "/")
 
-    parts_lower = [p.lower() for p in Path(path).parts]
-    if (
-        NESTED_LIBRARY_RE.search(posix)
-        or "library2" in parts_lower
-        or "library3" in parts_lower
-        or any(
-            parts_lower[i] == "library"
-            and parts_lower[i + 1].startswith("library")
-            for i in range(len(parts_lower) - 1)
-        )
-    ):
-        score -= 50
-        reasons.append("nested_or_alt_library")
+    if any(COPY_DIR_RE.search(part) for part in _dir_parts(path)):
+        score -= 40
+        reasons.append("copy_dir")
 
     m = COPY_SUFFIX_RE.search(name)
     if m:
@@ -123,11 +139,11 @@ def score_path(path: str) -> tuple[int, list[str]]:
         score += 15
         reasons.append("has_tracknum")
 
-    primary, depth = _path_parts_under_library(path)
-    if primary and depth >= 2:
+    kind = _layout_kind(path)
+    if kind == "album":
         score += 10
         reasons.append("album_layout")
-    elif primary and depth == 1:
+    elif kind == "artist":
         score += 2
         reasons.append("artist_only_layout")
 

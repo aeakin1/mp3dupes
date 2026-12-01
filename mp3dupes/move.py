@@ -12,7 +12,19 @@ from mp3dupes.rank import RankedGroup, rank_run
 
 StatusFn = Callable[[str], None]
 
-DEFAULT_DUPES_DEST = Path("/srv/music/dupes")
+
+def default_move_dest(run: dict[str, Any]) -> Path:
+    """Quarantine tree for a run: ``<first scan root>/dupes``.
+
+    Matches the directory ``scan`` skips by default. Pass ``--dest`` when the
+    run has several roots and the first one is not where duplicates should go.
+    """
+    roots = list(run.get("roots") or [])
+    if not roots and run.get("root"):
+        roots = [str(run["root"])]
+    if not roots:
+        raise ValueError("Run has no scan root; pass --dest")
+    return (Path(roots[0]) / "dupes").resolve()
 
 
 @dataclass
@@ -78,8 +90,10 @@ def plan_moves(
     root_strs = list(run.get("roots") or [])
     if not root_strs and run.get("root"):
         root_strs = [str(run["root"])]
-    roots = [Path(r).resolve() for r in root_strs] or [Path("/").resolve()]
-    dest_root = (dest_root or DEFAULT_DUPES_DEST).resolve()
+    roots = [Path(r).resolve() for r in root_strs]
+    if not roots:
+        raise ValueError("Run has no scan root; pass --dest")
+    dest_root = (dest_root or default_move_dest(run)).resolve()
     prefs = prefer if prefer is not None else list(run.get("prefer") or [])
     prefer_paths = [Path(p).resolve() for p in prefs]
     keepers = {g.keep.path for g in groups}
@@ -230,7 +244,7 @@ def move_from_run(
     if status:
         status(
             f"Planning moves for {sum(len(g.dups) for g in groups)} duplicate(s) "
-            f"→ {dest_root or DEFAULT_DUPES_DEST}"
+            f"→ {dest_root or default_move_dest(run)}"
         )
     items = plan_moves(run, groups, dest_root=dest_root, prefer=prefs or None)
     items = apply_moves(items, apply=apply, status=status)
