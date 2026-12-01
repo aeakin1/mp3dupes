@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mp3-dupes"
+version = "0.1.0"
+description = "Find MP3 and M4A files with identical audio data (tags ignored); save and compare scan runs."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "aeakin1" }]
+dependencies = [
+    "click>=8.1,<9",
+    "tqdm>=4.66,<5",
+    "mutagen>=1.47,<2",
+]
+
+[project.scripts]
+mp3-dupes = "mp3dupes.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["mp3dupes*"]
